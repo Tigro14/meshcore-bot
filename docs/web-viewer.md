@@ -95,7 +95,7 @@ admin surface. Everything not on the public allowlist redirects to `/login` (pag
   badges, packet ciphertext with radio metadata, never unpublished channel keys, config or unpublished
   message bodies.
 - **Admin login required**: Logs, the Settings dropdown (Radio, Scheduled Messages,
-  Greeter, Feeds, Region Warnings, Channels, Plugins, Config), the Multibyte monitor, the Time target
+  Greeter, Feeds, Region Warnings, Channels, Batch Commands, Plugins, Config), the Multibyte monitor, the Time target
   editor (`/time/admin`), every mutating API, per-target sync history (`GET
   /api/clock-sync-targets-admin/<id>/history`), the Run Now action, battery history (`GET
   /api/battery/<key>/history`) and the live Socket.IO log stream. Real-time's live traffic
@@ -430,6 +430,28 @@ next hourly tick.
 - Device writes are queued through the bot process (`channel_operations` table),
   so the bot must be running and connected to the radio for reads/writes to
   complete
+
+### Batch Commands
+
+Open **Settings → Batch Commands** to send a list of MeshCore CLI commands to
+known repeaters. This page requires a viewer admin session or authenticated Home
+Assistant ingress. The bot must have admin access on each selected repeater.
+
+1. Select up to 100 repeaters. Search by name or key and filter by when the bot
+   last heard them. Choose an optional pilot to test the batch on one repeater.
+2. Enter up to 30 commands, one per line. To verify a setting, add a readback
+   command and the exact line expected in its reply.
+3. Choose 1–5 CLI attempts (default 3). **Skip on error** is on by default and
+   records the skipped repeater and the reason. Clear it to pause on failure.
+
+The worker checks admin access and processes one repeater at a time. The page
+shows each reply and the remaining wait. After a successful pilot, the remaining
+repeaters require a separate confirmation. You can stop a batch, resume it from
+the last unfinished step, or retry skipped repeaters after it finishes.
+
+Commands such as `reboot` may finish without a reply. Their result shows whether
+the radio accepted the transmission. Add a readback when you need to verify the
+result on the repeater.
 
 ### Channels
 - The monitored channels (`[Channels] monitor_channels`) as a card grid, each with the

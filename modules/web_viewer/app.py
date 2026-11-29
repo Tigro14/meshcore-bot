@@ -192,6 +192,7 @@ def _apply_werkzeug_websocket_fix() -> None:
 
 _apply_werkzeug_websocket_fix()
 
+from modules.batch_commands import OPERATION as BATCH_COMMANDS_OPERATION
 from modules.config_snapshot import config_to_redacted_sections
 from modules.config_validation import PUBLIC_CHANNEL_OVERRIDE_KEY
 
@@ -219,6 +220,7 @@ from modules.multibyte_detection import compute_path_encoding_badge
 from modules.repeater_manager import RepeaterManager, validate_repeater_tables
 from modules.security_utils import SafeUrlPolicy, create_safe_requests_session, safe_requests_request  # noqa: F401
 from modules.utils import get_config_timezone, resolve_path
+from modules.web_viewer.batch_commands import register_batch_commands
 from modules.web_viewer.channel_monitor import (
     ChannelMonitorMixin,
     admin_qr_for,
@@ -761,6 +763,7 @@ class BotDataViewer(DashboardSnapshotMixin, LiveStreamMixin, SocketClientsMixin,
 
         # Setup routes and SocketIO handlers
         self._setup_routes()
+        register_batch_commands(self)
         self._setup_socketio_handlers()
 
         # Start database polling for real-time data
@@ -1562,6 +1565,7 @@ class BotDataViewer(DashboardSnapshotMixin, LiveStreamMixin, SocketClientsMixin,
                 'bbs_page',
                 'region_warnings_page',
                 'repeater_watch_page',
+                'batch_commands.page',
                 'regions_page',
                 'airtime_page',
                 'channels_page',
@@ -6008,8 +6012,8 @@ class BotDataViewer(DashboardSnapshotMixin, LiveStreamMixin, SocketClientsMixin,
                     cursor.execute('''
                     SELECT status, error_message, result_data, processed_at, claimed_at
                     FROM channel_operations
-                    WHERE id = ?
-                ''', (operation_id,))
+                    WHERE id = ? AND operation_type != ?
+                ''', (operation_id, BATCH_COMMANDS_OPERATION))
 
                     result = cursor.fetchone()
 
