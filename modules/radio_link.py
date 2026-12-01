@@ -15,6 +15,7 @@ from typing import Any
 
 import meshcore
 from meshcore import EventType
+from meshcore.packets import CommandType
 
 # True while the current task holds the radio through MeshCoreBot.radio_session(),
 # so the frames it sends don't try to take the (non-reentrant) lock again.
@@ -48,15 +49,24 @@ def _serialize_command_frames(bot: RadioLinkMixin, commands: Any) -> bool:
     send = commands.send
     if getattr(send, "_radio_serialized", False):
         return False
+    commands._active_flood_scope_frame = None
+
+    async def exchange(*args: Any, **kwargs: Any) -> Any:
+        await bot._pace_radio_command()
+        result = await send(*args, **kwargs)
+        frame = args[0] if args else kwargs.get('data')
+        if (isinstance(frame, (bytes, bytearray)) and frame
+                and frame[0] == CommandType.SET_FLOOD_SCOPE.value
+                and getattr(result, 'type', None) == EventType.OK):
+            commands._active_flood_scope_frame = bytes(frame)
+        return result
 
     @functools.wraps(send)
     async def _serialized_send(*args: Any, **kwargs: Any) -> Any:
         if _radio_session_held.get():
-            await bot._pace_radio_command()
-            return await send(*args, **kwargs)
+            return await exchange(*args, **kwargs)
         async with bot._get_radio_cmd_lock():
-            await bot._pace_radio_command()
-            return await send(*args, **kwargs)
+            return await exchange(*args, **kwargs)
 
     _serialized_send._radio_serialized = True  # type: ignore[attr-defined]
     commands.send = _serialized_send

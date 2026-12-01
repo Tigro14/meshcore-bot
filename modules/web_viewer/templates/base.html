@@ -890,7 +890,7 @@
 
                     {#- Configuration pages live behind one gear so the bar stays about
                         what the mesh is doing, not how the bot is set up. -#}
-                    {% set settings_paths = ['/radio', '/schedule', '/greeter', '/feeds', '/region-warnings', '/channels/settings', '/repeater-watch', '/plugins', '/config'] %}
+                    {% set settings_paths = ['/radio', '/schedule', '/greeter', '/feeds', '/region-warnings', '/channels/settings', '/admin/batch-commands', '/repeater-watch', '/plugins', '/config'] %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ 'active' if request.path in settings_paths }}"
                            href="#" id="settingsDropdown" role="button"
@@ -932,6 +932,13 @@
                                     <i class="fas fa-hashtag fa-fw me-2"></i>Channels
                                 </a>
                             </li>
+                            {% if is_admin %}
+                            <li>
+                                <a class="dropdown-item {{ 'active' if request.endpoint == 'batch_commands.page' }}" href="{{ url_for('batch_commands.page') }}">
+                                    <i class="fas fa-terminal fa-fw me-2"></i>Batch Commands
+                                </a>
+                            </li>
+                            {% endif %}
                             <li>
                                 <a class="dropdown-item {{ 'active' if request.path == '/repeater-watch' }}" href="{{ url_for('repeater_watch_page') }}">
                                     <i class="fas fa-heart-pulse fa-fw me-2"></i>Repeater Watch

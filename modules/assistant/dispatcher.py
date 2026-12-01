@@ -65,7 +65,7 @@ class AssistantDispatcher:
             return HELP
         try:
             return await asyncio.wait_for(self._dispatch(decision, message), self.owner.route_timeout_seconds)
-        except TimeoutError:
+        except (asyncio.TimeoutError, TimeoutError):
             return "Le traitement a dépassé le délai. Réessaie plus tard."
         except Exception:
             self.owner.logger.exception("Assistant capability failed: %s", decision.route.value)

@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
@@ -25,6 +26,8 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from meshcore.events import EventType
 
+from .batch_commands import OPERATION as BATCH_COMMANDS_OPERATION
+from .batch_commands import BatchStop, run_batch
 from .clock_observations import latest_clock_samples, observation_window, parse_timestamp, utc_iso
 from .clock_reply import ClockReplyWatch
 from .commands.bbs_command import (
@@ -67,6 +70,7 @@ _RADIO_OPERATION_TYPES = (
     'radio_advert',
     'send_announcement',
     'clock_sync_admin_run_now',
+    BATCH_COMMANDS_OPERATION,
 )
 _CONFIG_OPERATION_TYPES = ('config_reload',)
 
@@ -82,6 +86,8 @@ class MessageScheduler:
     def __init__(self, bot):
         self.bot = bot
         self.logger = bot.logger
+        self._remote_cli_lock = asyncio.Lock()
+        self._last_clock_cli_send: dict[str, float] = {}
         self._claim_owner_host = socket.gethostname()
         self._claim_owner_pid = os.getpid()
         # Unique to this scheduler/process start; retained with the PID to make
@@ -723,6 +729,15 @@ class MessageScheduler:
             self._post_clkreboot_resync_job_async(recipient, contact_name), timeout=self._clock_sync_timeout()
         )
 
+    @asynccontextmanager
+    async def _clock_cli_exchange(self, public_key: str):
+        async with self._remote_cli_lock:
+            try:
+                yield
+            finally:
+                if public_key:
+                    self._last_clock_cli_send[public_key.lower()] = time.monotonic()
+
     async def _post_clkreboot_resync_job_async(self, recipient: str, contact_name: str) -> None:
         command_manager = getattr(self.bot, "command_manager", None)
         if command_manager is None or not hasattr(command_manager, "send_dm"):
@@ -731,7 +746,8 @@ class MessageScheduler:
         if not payload:
             return
         try:
-            await command_manager.send_dm(recipient, payload, skip_user_rate_limit=True)
+            async with self._clock_cli_exchange(recipient):
+                await command_manager.send_dm(recipient, payload, skip_user_rate_limit=True)
             self.logger.info(
                 "Clock_Sync_Admin: post-clkreboot follow-up clock sync sent to %s",
                 sanitize_name(contact_name),
@@ -860,67 +876,68 @@ class MessageScheduler:
             # _maybe_auto_clkreboot's opt-in + cooldown check.
             target_row = self._get_clock_sync_target_row(target)
             try:
-                with ClockReplyWatch(self.bot, public_key) as replies:
-                    delivery_report: dict[str, str] = {}
-                    ok = await command_manager.send_dm(
-                        recipient,
-                        payload,
-                        skip_user_rate_limit=True,
-                        delivery_report=delivery_report,
-                    )
-                    _, reply_text = await replies.wait(0)
-                    if ok:
-                        sent_count += 1
-                        self.logger.info(
-                            "Clock_Sync_Admin sent to %s",
-                            sanitize_name(contact_name),
+                async with self._clock_cli_exchange(public_key):
+                    with ClockReplyWatch(self.bot, public_key) as replies:
+                        delivery_report: dict[str, str] = {}
+                        ok = await command_manager.send_dm(
+                            recipient,
+                            payload,
+                            skip_user_rate_limit=True,
+                            delivery_report=delivery_report,
                         )
-                        # A radio ACK only confirms delivery, not what the firmware
-                        # replied — only pay the reply-wait latency here for targets
-                        # that opted into auto-clkreboot, since that's the only
-                        # place the reply's content matters on this path.
-                        if target_row and target_row.get("auto_clkreboot_enabled"):
-                            _, reply_text = await self._wait_for_clock_sync_reply(replies)
-                        self._log_clock_sync_admin_attempt(
-                            public_key, contact_name, True,
-                            reply_text if reply_text.startswith("ERR:") else None,
-                        )
-                    elif delivery_report.get('state') == 'not_sent':
-                        failed_count += 1
-                        self.logger.warning('Clock_Sync_Admin not emitted for %s | Reason: %s',
-                                            sanitize_name(contact_name), delivery_report.get('reason', 'unknown'))
-                        self._log_clock_sync_admin_attempt(public_key, contact_name, False,
-                                                           'Not emitted: ' + delivery_report.get('reason', 'unknown'))
-                    else:
-                        reply_ok, reply_text = await self._wait_for_clock_sync_reply(replies)
-                        if reply_ok:
+                        _, reply_text = await replies.wait(0)
+                        if ok:
                             sent_count += 1
-                            error_message = (
-                                reply_text if reply_text.startswith("ERR:") else None
-                            )
                             self.logger.info(
-                                "Clock_Sync_Admin sent to %s (confirmed by DM reply; firmware_error=%s)",
-                                sanitize_name(contact_name), bool(error_message),
-                            )
-                            # Log successful send, carrying any firmware error body.
-                            self._log_clock_sync_admin_attempt(
-                                public_key, contact_name, True, error_message
-                            )
-                        else:
-                            failed_count += 1
-                            self.logger.warning(
-                                "Clock_Sync_Admin send failed for %s",
+                                "Clock_Sync_Admin sent to %s",
                                 sanitize_name(contact_name),
                             )
-                            # Log failed send
+                            # A radio ACK only confirms delivery, not what the firmware
+                            # replied — only pay the reply-wait latency here for targets
+                            # that opted into auto-clkreboot, since that's the only
+                            # place the reply's content matters on this path.
+                            if target_row and target_row.get("auto_clkreboot_enabled"):
+                                _, reply_text = await self._wait_for_clock_sync_reply(replies)
                             self._log_clock_sync_admin_attempt(
-                                public_key, contact_name, False, "Send returned False"
+                                public_key, contact_name, True,
+                                reply_text if reply_text.startswith("ERR:") else None,
                             )
+                        elif delivery_report.get('state') == 'not_sent':
+                            failed_count += 1
+                            self.logger.warning('Clock_Sync_Admin not emitted for %s | Reason: %s',
+                                                sanitize_name(contact_name), delivery_report.get('reason', 'unknown'))
+                            self._log_clock_sync_admin_attempt(public_key, contact_name, False,
+                                                               'Not emitted: ' + delivery_report.get('reason', 'unknown'))
+                        else:
+                            reply_ok, reply_text = await self._wait_for_clock_sync_reply(replies)
+                            if reply_ok:
+                                sent_count += 1
+                                error_message = (
+                                    reply_text if reply_text.startswith("ERR:") else None
+                                )
+                                self.logger.info(
+                                    "Clock_Sync_Admin sent to %s (confirmed by DM reply; firmware_error=%s)",
+                                    sanitize_name(contact_name), bool(error_message),
+                                )
+                                # Log successful send, carrying any firmware error body.
+                                self._log_clock_sync_admin_attempt(
+                                    public_key, contact_name, True, error_message
+                                )
+                            else:
+                                failed_count += 1
+                                self.logger.warning(
+                                    "Clock_Sync_Admin send failed for %s",
+                                    sanitize_name(contact_name),
+                                )
+                                # Log failed send
+                                self._log_clock_sync_admin_attempt(
+                                    public_key, contact_name, False, "Send returned False"
+                                )
 
-                    if reply_text:
-                        await self._maybe_auto_clkreboot(
-                            target, public_key, contact_name, recipient, reply_text, target_row
-                        )
+                        if reply_text:
+                            await self._maybe_auto_clkreboot(
+                                target, public_key, contact_name, recipient, reply_text, target_row
+                            )
             except Exception as e:
                 failed_count += 1
                 self.logger.warning(
@@ -2291,6 +2308,10 @@ class MessageScheduler:
                 elif op_type == 'radio_params_write':
                     payload = json.loads(op['payload_data'] or '{}')
                     success, result_payload = await self._radio_params_write_op(payload)
+                elif op_type == BATCH_COMMANDS_OPERATION:
+                    payload = json.loads(op['payload_data'])
+                    result_payload = await self._run_repeater_batch(op_id, payload)
+                    success = True
                 elif op_type == 'clock_sync_admin_run_now':
                     result_payload = await self._run_clock_sync_admin_job_async()
                     success = bool(result_payload.get('success'))
@@ -2339,6 +2360,33 @@ class MessageScheduler:
 
         except Exception as e:
             self.logger.exception(f"Error in _process_radio_operations: {e}")
+
+    async def _run_repeater_batch(self, op_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        def stopped():
+            with self.bot.db_manager.connection() as conn:
+                row = conn.execute(
+                    """SELECT json_extract(payload_data, '$.stop_requested') FROM channel_operations
+                       WHERE id = ? AND status = 'processing' AND claim_owner_boot_id = ?""",
+                    (op_id, self._claim_owner_boot_id),
+                ).fetchone()
+            return row is None or bool(row[0])
+
+        def publish(result):
+            with self.bot.db_manager.connection() as conn:
+                cursor = conn.execute(
+                    """UPDATE channel_operations SET result_data = ?
+                       WHERE id = ? AND status = 'processing' AND claim_owner_boot_id = ?""",
+                    (json.dumps(result), op_id, self._claim_owner_boot_id),
+                )
+                if cursor.rowcount != 1:
+                    raise RuntimeError('The batch operation no longer owns its queue entry.')
+                conn.commit()
+
+        return await run_batch(
+            self.bot, payload, publish, self._remote_cli_lock,
+            clock_reply_deadline=lambda key: self._last_clock_cli_send.get(key, float('-inf')) + self._clock_reply_window(),
+            stop=BatchStop(stopped),
+        )
 
     async def _process_config_operations(self):
         """Process pending config_reload requests queued by the web viewer.

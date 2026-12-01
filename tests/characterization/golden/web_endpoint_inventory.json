@@ -21,6 +21,28 @@
    "GET"
   ]
  },
+ "/admin/batch-commands": {
+  "GET locked anon": {
+   "content_type": "text/html",
+   "csp_script_src": "script-src 'self' 'nonce-X'",
+   "location": "/login?next=/admin/batch-commands",
+   "status": 302,
+   "x_content_type_options": "nosniff",
+   "x_frame_options": "SAMEORIGIN"
+  },
+  "GET open": {
+   "content_type": "text/html",
+   "csp_script_src": "script-src 'self' 'nonce-X'",
+   "location": "",
+   "status": 403,
+   "x_content_type_options": "nosniff",
+   "x_frame_options": "SAMEORIGIN"
+  },
+  "endpoint": "batch_commands.page",
+  "methods": [
+   "GET"
+  ]
+ },
  "/admin/config": {
   "GET locked anon": {
    "content_type": "text/html",
@@ -85,6 +107,54 @@
   "endpoint": "api_explorer",
   "methods": [
    "GET"
+  ]
+ },
+ "/api/admin/batch-commands": {
+  "POST locked anon": {
+   "content_type": "application/json",
+   "csp_script_src": "script-src 'self' 'unsafe-inline'",
+   "location": "",
+   "status": 401,
+   "x_content_type_options": "nosniff",
+   "x_frame_options": "SAMEORIGIN"
+  },
+  "endpoint": "batch_commands.start",
+  "methods": [
+   "POST"
+  ]
+ },
+ "/api/admin/batch-commands/<int:job_id>": {
+  "endpoint": "batch_commands.status",
+  "methods": [
+   "GET"
+  ]
+ },
+ "/api/admin/batch-commands/<int:job_id>/continue": {
+  "POST locked anon": {
+   "content_type": "application/json",
+   "csp_script_src": "script-src 'self' 'unsafe-inline'",
+   "location": "",
+   "status": 401,
+   "x_content_type_options": "nosniff",
+   "x_frame_options": "SAMEORIGIN"
+  },
+  "endpoint": "batch_commands.continue_batch",
+  "methods": [
+   "POST"
+  ]
+ },
+ "/api/admin/batch-commands/<int:job_id>/stop": {
+  "POST locked anon": {
+   "content_type": "application/json",
+   "csp_script_src": "script-src 'self' 'unsafe-inline'",
+   "location": "",
+   "status": 401,
+   "x_content_type_options": "nosniff",
+   "x_frame_options": "SAMEORIGIN"
+  },
+  "endpoint": "batch_commands.stop",
+  "methods": [
+   "POST"
   ]
  },
  "/api/admin/clock-sync-admin/run-now": {
