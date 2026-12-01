@@ -438,15 +438,19 @@ known repeaters. This page requires a viewer admin session or authenticated Home
 Assistant ingress. The bot must have admin access on each selected repeater.
 
 1. Select up to 100 repeaters. Search by name or key and filter by when the bot
-   last heard them. Choose an optional pilot to test the batch on one repeater.
+   last heard them, or choose **Starred only** to show favorites from Contacts.
+   Choose an optional pilot to test the batch on one repeater.
 2. Enter up to 30 commands, one per line. To verify a setting, add a readback
    command and the exact line expected in its reply.
 3. Choose 1–5 CLI attempts (default 3). **Skip on error** is on by default and
    records the skipped repeater and the reason. Clear it to pause on failure.
 
-The worker checks admin access and processes one repeater at a time. The page
-shows each reply and the remaining wait. After a successful pilot, the remaining
-repeaters require a separate confirmation. You can stop a batch, resume it from
+The worker sends CLI commands in flood, one repeater at a time, using
+`[Channels] startup_flood_scope` when a named scope is configured. The repeater
+enforces its CLI permissions. If a transmitted command receives no reply and
+an attempt remains, the worker can refresh the return path once per repeater.
+The page shows each reply, the path refresh and the remaining wait. After a
+successful pilot, the remaining repeaters require a separate confirmation. You can stop a batch, resume it from
 the last unfinished step, or retry skipped repeaters after it finishes.
 
 Commands such as `reboot` may finish without a reply. Their result shows whether

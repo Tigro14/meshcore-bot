@@ -47,7 +47,7 @@
                         <div class="card-body">
                             <textarea id="batch-commands" class="form-control font-monospace" rows="8" required
                                       spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="batch-command-help"></textarea>
-                            <p id="batch-command-help" class="form-text mb-3">One CLI command per line, in execution order.</p>
+                            <p id="batch-command-help" class="form-text mb-3">One CLI command per line. Commands are sent in flood.</p>
                             <details>
                                 <summary class="small fw-semibold">Readback checks</summary>
                                 <p class="form-text mb-2">After a command, read the setting back and match an exact reply line.</p>
@@ -79,10 +79,16 @@
                                 </select>
                             </div>
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 small">
-                                <label class="form-check mb-0">
-                                    <input type="checkbox" id="batch-selected-only" class="form-check-input">
-                                    <span class="form-check-label">Selected only</span>
-                                </label>
+                                <div class="d-flex flex-wrap align-items-center gap-3">
+                                    <label class="form-check mb-0">
+                                        <input type="checkbox" id="batch-favorites-only" class="form-check-input">
+                                        <span class="form-check-label">Starred only</span>
+                                    </label>
+                                    <label class="form-check mb-0">
+                                        <input type="checkbox" id="batch-selected-only" class="form-check-input">
+                                        <span class="form-check-label">Selected only</span>
+                                    </label>
+                                </div>
                                 <div class="d-flex gap-2">
                                     <button type="button" id="batch-select-visible" class="btn btn-sm btn-outline-secondary">Select visible</button>
                                     <button type="button" id="batch-clear" class="btn btn-sm btn-outline-secondary">Clear</button>
@@ -90,7 +96,8 @@
                             </div>
                             <div id="batch-targets" class="list-group batch-targets">
                                 {% for target in targets %}
-                                <label class="list-group-item d-flex align-items-start gap-2 py-2" data-last-heard="{{ target.last_heard or '' }}">
+                                <label class="list-group-item d-flex align-items-start gap-2 py-2"
+                                       data-last-heard="{{ target.last_heard or '' }}" data-favorite="{{ 'true' if target.favorite else 'false' }}">
                                     <input type="checkbox" class="form-check-input flex-shrink-0" value="{{ target.key }}">
                                     <span class="batch-grow text-break flex-grow-1" data-target-name>{{ target.name }}</span>
                                     <small class="text-muted batch-time text-nowrap" data-heard></small>

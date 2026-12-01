@@ -29,6 +29,7 @@
     let stopping = false;
 
     const labels = {
+        preparing_target: 'Preparing repeater',
         checking_access: 'Checking access',
         access_confirmed: 'Admin access confirmed',
         access_unconfirmed: 'Admin access unconfirmed',
@@ -48,12 +49,21 @@
         mismatch: 'Readback did not match',
         check_not_sent: 'Readback not sent',
         check_rejected: 'Readback rejected',
+        check_access_denied: 'Readback admin access denied',
         check_no_reply: 'No readback reply',
         check_sent_no_reply: 'Readback command sends no reply',
         check_send_unconfirmed: 'Readback transmission unconfirmed',
     };
+    const routeRefreshLabels = {
+        access_confirmed: 'Return path refreshed',
+        access_unconfirmed: 'Return path refresh unconfirmed',
+        access_denied: 'Admin access denied during return path refresh',
+        not_sent: 'Return path refresh not sent',
+        send_unconfirmed: 'Return path refresh transmission unconfirmed',
+        cli_reply_received: 'CLI reply received during return path refresh',
+    };
     const success = new Set(['accepted', 'verified', 'already_absent', 'sent_no_reply']);
-    const working = new Set(['checking_access', 'access_confirmed', 'sending', 'waiting_cli', 'checking', 'refreshing_route']);
+    const working = new Set(['preparing_target', 'checking_access', 'access_confirmed', 'sending', 'waiting_cli', 'checking', 'refreshing_route']);
 
     function showError(message) {
         error.textContent = message;
@@ -81,12 +91,14 @@
         const query = search.value.trim().toLowerCase();
         const hours = Number(byId('batch-recency').value);
         const cutoff = Date.now() / 1000 - hours * 3600;
+        const favoritesOnly = byId('batch-favorites-only').checked;
         const selectedOnly = byId('batch-selected-only').checked;
         let visible = 0;
         for (const row of targetRows()) {
             const heard = Number(row.dataset.lastHeard);
             const input = row.querySelector('input');
             const match = (!selectedOnly || input.checked)
+                && (!favoritesOnly || row.dataset.favorite === 'true')
                 && (!hours || (heard > 0 && heard >= cutoff))
                 && row.textContent.toLowerCase().includes(query);
             row.classList.toggle('d-none', !match);
@@ -114,6 +126,7 @@
     pilot?.addEventListener('change', updateStart);
     search?.addEventListener('input', updateFilters);
     byId('batch-recency')?.addEventListener('change', updateFilters);
+    byId('batch-favorites-only')?.addEventListener('change', updateFilters);
     byId('batch-selected-only')?.addEventListener('change', updateFilters);
     commands.addEventListener('input', updateStart);
     resultFilter.addEventListener('change', showResults);
@@ -326,6 +339,9 @@
                     entry.reply, entry.readback && ('> ' + entry.readback),
                     entry.expected && ('Expected: ' + entry.expected), entry.check_reply,
                 ].filter(Boolean).join('\n');
+                if (entry.route_refresh && routeRefreshLabels[entry.route_refresh]) {
+                    section.append(textNode('div', routeRefreshLabels[entry.route_refresh], 'small text-muted'));
+                }
                 if (message) {
                     const reply = textNode('pre', message, 'batch-step-reply small mt-1 mb-0');
                     section.append(reply);
