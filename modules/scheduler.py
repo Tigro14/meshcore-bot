@@ -406,7 +406,10 @@ class MessageScheduler:
 
     def run_bbs_notification_job_sync(self) -> None:
         """APScheduler sync wrapper for the BBS unread-message notification sweep."""
-        self._run_async_on_main_loop(self._run_bbs_notification_job_async(), timeout=120.0)
+        # 120s was too short: one sweep can chain 8 unreachable recipients x 2
+        # stages, each with full DM ACK retries (~1min each). A timeout here
+        # cancels the running sweep mid-DM and logs an empty CancelledError.
+        self._run_async_on_main_loop(self._run_bbs_notification_job_async(), timeout=600.0)
 
     async def _run_bbs_notification_job_async(self) -> dict[str, Any]:
         """Delegate the staged unread-message DMs to the BBS command itself.
