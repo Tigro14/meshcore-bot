@@ -104,8 +104,7 @@
             <div class="card-body">
                 <div id="clock-sync-run-now-alert" class="alert d-none" role="alert"></div>
 
-                <!-- Add target (admin only; anonymous visitors get a read-only table) -->
-                {% if not auth_enabled or is_admin %}
+                <!-- Add target (open to anonymous visitors: repeater owners add their own node) -->
                 <div class="mb-3" style="max-width: 500px;">
                     <div class="position-relative">
                         <div class="input-group">
@@ -117,7 +116,6 @@
                         <div id="target-suggestions" class="list-group position-absolute w-100 shadow" style="z-index: 1050; display: none;"></div>
                     </div>
                 </div>
-                {% endif %}
 
                 <!-- Targets list -->
                 <div id="clock-sync-targets-container">

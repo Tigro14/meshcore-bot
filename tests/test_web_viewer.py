@@ -1570,27 +1570,28 @@ class TestRoleBasedAccess:
             resp = auth_client.get(api)
             assert resp.status_code == 200, f"{api} should be readable without auth"
 
-    def test_time_page_write_controls_hidden_from_anonymous(self, auth_client):
-        """The /time page renders read-only for anonymous visitors (server-gated)."""
+    def test_time_page_add_form_public_run_now_admin_only(self, auth_client):
+        """The /time add-target form is open to anonymous visitors; Run Now stays admin."""
         html = auth_client.get("/time").get_data(as_text=True)
         assert 'id="clock-sync-run-now-btn"' not in html
-        assert 'id="add-target-btn"' not in html
-        assert 'id="new-target-input"' not in html
-        # ...and reappears after login.
+        assert 'id="add-target-btn"' in html
+        assert 'id="new-target-input"' in html
+        # ...and Run Now appears after login.
         auth_client.post("/login", data={"password": "secret123"})
         html = auth_client.get("/time").get_data(as_text=True)
         assert 'id="clock-sync-run-now-btn"' in html
-        assert 'id="add-target-btn"' in html
 
     def test_clock_sync_mutations_require_auth(self, auth_client):
-        """Making the targets list GET-public must not leak its write routes."""
+        """Opening the add POST must not leak the other write routes."""
         resp = auth_client.post(
             "/api/clock-sync-targets-admin",
             json={"target": "deadbeef" * 4},
             content_type="application/json",
             headers={"X-Requested-With": "XMLHttpRequest"},
         )
-        assert resp.status_code == 401
+        assert resp.status_code == 201
+        resp = auth_client.get("/api/clock-sync-targets-admin/resolve?target=dead")
+        assert resp.status_code == 200
         resp = auth_client.put(
             "/api/clock-sync-targets-admin/1",
             json={"enabled": False},

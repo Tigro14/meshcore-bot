@@ -1414,10 +1414,11 @@ class BotDataViewer(DashboardSnapshotMixin, LiveStreamMixin, SocketClientsMixin,
             '/api/regions',
             # /bbs stats: counts, names and key prefixes only — never message bodies.
             '/api/bbs',
-            # GET only: the /time page renders targets with the same enrichment
-            # /contacts already publishes publicly (name, key, drift, battery).
-            # POST/PUT/DELETE and the per-target history/run-now routes stay admin.
+            # GET list + autocomplete and the add POST are public (the /time add
+            # form lets repeater owners add their own node). PUT/DELETE and the
+            # per-target history/run-now routes stay admin.
             '/api/clock-sync-targets-admin',
+            '/api/clock-sync-targets-admin/resolve',
             # Multibyte rollout: per-node hash sizes and traffic counts from
             # adverts and paths, all mesh-visible.
             '/api/multibyte-rollout',
@@ -1434,6 +1435,8 @@ class BotDataViewer(DashboardSnapshotMixin, LiveStreamMixin, SocketClientsMixin,
             '/api/mesh/entry-points',
             '/api/decode-path',
             '/api/mesh/resolve-path',
+            # /time add-target form (validated server-side by _validate_clock_sync_target).
+            '/api/clock-sync-targets-admin',
         ])
 
         def _is_local_redirect(url: str) -> bool:
