@@ -301,6 +301,16 @@ class TestIngressMiddlewareAndAuth:
         assert still_locked.status_code == 302
         assert "hassio_ingress" not in still_locked.headers["Location"]
 
+    def test_batch_commands_require_ingress_or_admin_session(self, ingress_client):
+        page = "/admin/batch-commands"
+        api = "/api/admin/batch-commands"
+        response = _ingress(ingress_client, "get", page)
+        assert response.status_code == 200
+        assert f'data-api="{PREFIX}{api}"' in response.get_data(as_text=True)
+        assert response.headers["Cache-Control"] == "no-store"
+        assert _ingress(ingress_client, "get", api).get_json() == {"jobs": []}
+        assert _ingress(ingress_client, "get", api, remote="8.8.8.8").status_code == 401
+
     def test_redirects_keep_the_prefix(self, ingress_client):
         logout = _ingress(ingress_client, "get", "/logout")
         assert logout.status_code == 302

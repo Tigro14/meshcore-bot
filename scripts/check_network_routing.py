@@ -5,14 +5,15 @@ import asyncio
 import configparser
 import json
 import logging
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from modules.assistant.semantic_router import SemanticRouter
 from modules.assistant.catalog import grounded_place
+from modules.assistant.semantic_router import SemanticRouter
+
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)

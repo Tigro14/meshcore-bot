@@ -7,6 +7,7 @@ Generates a SQL query from a natural language question and executes it.
 import asyncio
 import re
 import sqlite3
+import sys
 import time
 from typing import Any
 
@@ -268,7 +269,11 @@ class MeshService:
                 try:
                     rows = conn.execute(sql).fetchmany(20)
                 finally:
-                    conn.set_authorizer(None)
+                    if sys.version_info < (3, 11):
+                        # Older sqlite3 treats None as a callback and denies subsequent operations.
+                        conn.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
+                    else:
+                        conn.set_authorizer(None)
                     conn.set_progress_handler(None, 0)
                     conn.execute(f"PRAGMA query_only = {int(previous_query_only)}")
                 if not read_tables:

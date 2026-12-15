@@ -16,6 +16,8 @@ from collections.abc import (
 from hashlib import sha256  # noqa: F401  importable from this module on dev
 from typing import Any
 
+from meshcore.packets import TxtType
+
 from . import packet_decode, scope_gate
 from .channel_message import (  # noqa: F401  CHANNEL_SENDER_FALLBACK, _signal_value re-exported
     CHANNEL_SENDER_FALLBACK,
@@ -505,7 +507,10 @@ class MessageHandler(MeshGraphRecorderMixin, ContactEventsMixin, RfCorrelationMi
                 )
                 return  # Read the message to clear cache, but don't process it
 
-            await self.process_message(message)
+            # Remote CLI replies are consumed by the admin operation watchers.
+            # They are not commands addressed to Baliz as chat.
+            if payload.get('txt_type') != TxtType.CLI_DATA.value:
+                await self.process_message(message)
 
         except Exception as e:
             self.logger.error(f"Error handling contact message: {e}")

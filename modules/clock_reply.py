@@ -2,6 +2,8 @@
 
 import asyncio
 import re
+from collections.abc import Callable
+from typing import Any
 
 from meshcore import EventType
 
@@ -9,9 +11,10 @@ from .dm_contacts import DmContactResolver
 
 
 class ClockReplyWatch:
-    def __init__(self, bot, public_key: str):
+    def __init__(self, bot, public_key: str, *, accept: Callable[[dict[str, Any]], bool] | None = None):
         self.bot = bot
         self.key = public_key.lower()
+        self.accept = accept
         self.reply = asyncio.get_running_loop().create_future()
         self.subscription = None
         self.closed = False
@@ -39,7 +42,7 @@ class ClockReplyWatch:
         if key != self.key:
             return
         text = payload.get('text')
-        if isinstance(text, str) and text.strip():
+        if isinstance(text, str) and text.strip() and (self.accept is None or self.accept(payload)):
             # Freshness is the live subscription, not the target clock: fixing
             # that clock is precisely the purpose of this operation.
             self.reply.set_result(text.strip())
